@@ -350,6 +350,150 @@ describe('normalizeManifest', () => {
       expect(manifest.canvases[0]?.transcripts).toHaveLength(2);
       expect(manifest.canvases[0]?.transcripts.map((t) => t.language)).toEqual(['en', 'cy']);
     });
+
+    it('loads manifest-level external annotation pages and routes annotations to target canvases', async () => {
+      const manifestAnnotationsPage = {
+        id: 'https://example.org/manifest/av/annotations',
+        type: 'AnnotationPage',
+        items: [
+          {
+            id: 'https://example.org/annotation/canvas-2-note',
+            type: 'Annotation',
+            motivation: 'commenting',
+            label: { en: ['Chorus entry'] },
+            body: { type: 'TextualBody', value: 'Strings enter here', format: 'text/plain', language: 'en' },
+            target: {
+              type: 'SpecificResource',
+              source: { id: 'https://example.org/canvas/2', type: 'Canvas' },
+              selector: { type: 'FragmentSelector', conformsTo: 'http://www.w3.org/TR/media-frags/', value: 't=12,24' },
+            },
+          },
+          {
+            id: 'https://example.org/annotation/whole-manifest',
+            type: 'Annotation',
+            motivation: 'commenting',
+            body: { type: 'TextualBody', value: 'Recorded live in Cardiff', format: 'text/plain', language: 'en' },
+            target: 'https://example.org/manifest/av',
+          },
+        ],
+      };
+      const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
+        new Response(JSON.stringify(manifestAnnotationsPage), { status: 200, headers: { 'Content-Type': 'application/json' } }),
+      );
+
+      const manifest = await normalizeManifest({
+        id: 'https://example.org/manifest/av',
+        type: 'Manifest',
+        label: { en: ['Two-part recording'] },
+        items: [
+          {
+            id: 'https://example.org/canvas/1',
+            type: 'Canvas',
+            duration: 60,
+            items: [{
+              id: 'https://example.org/canvas/1/page',
+              type: 'AnnotationPage',
+              items: [{
+                id: 'https://example.org/canvas/1/painting',
+                type: 'Annotation',
+                motivation: 'painting',
+                body: { id: 'https://example.org/part1.mp4', type: 'Video', format: 'video/mp4' },
+                target: 'https://example.org/canvas/1',
+              }],
+            }],
+          },
+          {
+            id: 'https://example.org/canvas/2',
+            type: 'Canvas',
+            duration: 90,
+            items: [{
+              id: 'https://example.org/canvas/2/page',
+              type: 'AnnotationPage',
+              items: [{
+                id: 'https://example.org/canvas/2/painting',
+                type: 'Annotation',
+                motivation: 'painting',
+                body: { id: 'https://example.org/part2.mp4', type: 'Video', format: 'video/mp4' },
+                target: 'https://example.org/canvas/2',
+              }],
+            }],
+          },
+        ],
+        annotations: [
+          { id: manifestAnnotationsPage.id, type: 'AnnotationPage' },
+        ],
+      }, { fetch: fetcher });
+
+      expect(fetcher).toHaveBeenCalledWith(manifestAnnotationsPage.id, undefined);
+      expect(manifest.canvases[0]?.annotations).toEqual([
+        expect.objectContaining({
+          id: 'https://example.org/annotation/whole-manifest',
+          canvasId: 'https://example.org/canvas/1',
+          text: 'Recorded live in Cardiff',
+        }),
+      ]);
+      expect(manifest.canvases[1]?.annotations).toEqual([
+        expect.objectContaining({
+          id: 'https://example.org/annotation/canvas-2-note',
+          canvasId: 'https://example.org/canvas/2',
+          label: 'Chorus entry',
+          text: 'Strings enter here',
+          time: { start: 12, end: 24 },
+        }),
+      ]);
+    });
+
+    it('accepts language arrays on rendering and supplementing transcript resources', async () => {
+      const manifest = await normalizeManifest({
+        id: 'https://example.org/manifest/lang-array',
+        type: 'Manifest',
+        label: { en: ['Language array test'] },
+        items: [{
+          id: 'https://example.org/canvas/1',
+          type: 'Canvas',
+          duration: 60,
+          items: [{
+            id: 'https://example.org/page/painting',
+            type: 'AnnotationPage',
+            items: [{
+              id: 'https://example.org/painting/1',
+              type: 'Annotation',
+              motivation: 'painting',
+              body: { id: 'https://example.org/video.mp4', type: 'Video', format: 'video/mp4' },
+              target: 'https://example.org/canvas/1',
+            }],
+          }],
+          rendering: [{
+            id: 'https://example.org/transcript.vtt',
+            type: 'Text',
+            format: 'text/vtt',
+            language: ['cy'],
+            label: { en: ['Welsh transcript'] },
+          }],
+          annotations: [{
+            id: 'https://example.org/page/captions',
+            type: 'AnnotationPage',
+            items: [{
+              id: 'https://example.org/annotation/captions',
+              type: 'Annotation',
+              motivation: 'supplementing',
+              body: {
+                id: 'https://example.org/transcript.vtt',
+                type: 'Text',
+                format: 'text/vtt',
+                language: ['cy'],
+                label: { en: ['Welsh transcript'] },
+              },
+              target: 'https://example.org/canvas/1',
+            }],
+          }],
+        }],
+      });
+
+      expect(manifest.canvases[0]?.transcripts).toHaveLength(1);
+      expect(manifest.canvases[0]?.transcripts[0]?.language).toBe('cy');
+      expect(manifest.canvases[0]?.tracks[0]?.language).toBe('cy');
+    });
   });
 
   it('rejects resources that are not manifests', async () => {

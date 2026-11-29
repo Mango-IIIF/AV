@@ -45,6 +45,9 @@ const number = (value: unknown): number | undefined =>
 const readFormat = (object: JsonObject): string | undefined =>
   typeof object.format === 'string' ? object.format : undefined;
 
+const readLanguage = (value: unknown): string | undefined =>
+  typeof value === 'string' ? value : strings(value)[0];
+
 const metadata = (value: unknown, languages: string[], ui: AVStrings): MetadataEntry[] =>
   asArray(value).flatMap((item) => {
     const object = asObject(item);
@@ -85,7 +88,7 @@ const renderingTranscripts = (value: unknown, languages: string[], ui: AVStrings
       machineGenerated: false,
     };
     if (format) transcript.format = format;
-    const language = typeof object.language === 'string' ? object.language : undefined;
+    const language = readLanguage(object.language);
     if (language) transcript.language = language;
     return [transcript];
   });
@@ -237,7 +240,7 @@ const classifySupplement = (
   if (!id) return {};
   const format = readFormat(body);
   const bodyLabel = label(body.label, languages, formatString(ui.transcriptNumber, { number: index + 1 }));
-  const language = typeof body.language === 'string' ? body.language : undefined;
+  const language = readLanguage(body.language);
   const purpose = strings(body.purpose);
   const lower = `${bodyLabel} ${id} ${purpose.join(' ')}`.toLowerCase();
   const isTimedTrack = format === 'text/vtt' || /\.vtt(?:$|[?#])/.test(id);
@@ -416,6 +419,71 @@ const dedupeTracks = (tracks: TextTrack[]): TextTrack[] => {
   });
 };
 
+const dedupeAnnotations = (annotations: AVAnnotation[]): AVAnnotation[] => {
+  const seen = new Set<string>();
+  return annotations.filter((annotation) => {
+    if (seen.has(annotation.id)) return false;
+    seen.add(annotation.id);
+    return true;
+  });
+};
+
+const targetCanvasId = (target: unknown): string | undefined => {
+  for (const item of asArray(target)) {
+    const object = asObject(item);
+    const sourceId = readId(object?.source) ?? readId(item);
+    if (sourceId) return withoutFragment(sourceId);
+  }
+  return undefined;
+};
+
+const fetchSupplementPages = async (
+  references: string[],
+  fetcher: typeof globalThis.fetch,
+  requestInit?: RequestInit,
+): Promise<JsonObject[]> => {
+  const loaded = await Promise.all(references.map(async (url) => {
+    try {
+      const response = await fetcher(url, requestInit);
+      if (!response.ok) return undefined;
+      return asObject(await response.json());
+    } catch {
+      return undefined;
+    }
+  }));
+  return loaded.filter((page): page is JsonObject => Boolean(page));
+};
+
+const applyManifestSupplementPages = (
+  pages: JsonObject[],
+  canvases: AVCanvas[],
+  languages: string[],
+  ui: AVStrings,
+): void => {
+  const firstCanvas = canvases[0];
+  if (!firstCanvas || pages.length === 0) return;
+  const canvasesById = new Map(canvases.map((canvas) => [canvas.id, canvas]));
+
+  for (const page of pages) {
+    const grouped = new Map<AVCanvas, unknown[]>();
+    for (const item of annotationPageItems(page)) {
+      const annotation = asObject(item);
+      if (!annotation) continue;
+      const targetId = targetCanvasId(annotation.target ?? annotation.on);
+      const canvas = (targetId ? canvasesById.get(targetId) : undefined) ?? firstCanvas;
+      const bucket = grouped.get(canvas);
+      if (bucket) bucket.push(item);
+      else grouped.set(canvas, [item]);
+    }
+    for (const [canvas, items] of grouped) {
+      const parsed = collectSupplementing([{ ...page, items }], canvas.id, languages, ui);
+      canvas.tracks = dedupeTracks([...canvas.tracks, ...parsed.tracks]);
+      canvas.transcripts = dedupeTranscripts([...canvas.transcripts, ...parsed.transcripts]);
+      canvas.annotations = dedupeAnnotations([...canvas.annotations, ...parsed.annotations]);
+    }
+  }
+};
+
 const canvasFrom = (
   canvas: JsonObject,
   index: number,
@@ -576,26 +644,23 @@ export const normalizeManifest = async (
   const canvases = manifestCanvases(source, version).map((canvas, index) => canvasFrom(canvas, index, version, languages, ui));
   if (canvases.length === 0) throw new Error(ui.manifestWithoutCanvases);
 
+  applyManifestSupplementPages(inlineSupplementPages(source, version), canvases, languages, ui);
+
   if (options.loadExternalAnnotations !== false && fetcher) {
     const rawCanvases = manifestCanvases(source, version);
-    await Promise.all(rawCanvases.map(async (canvas, index) => {
-      const target = canvases[index];
-      if (!target) return;
-      const references = externalSupplementReferences(canvas, version);
-      const loaded = await Promise.all(references.map(async (url) => {
-        try {
-          const response = await fetcher(url, options.requestInit);
-          if (!response.ok) return undefined;
-          return asObject(await response.json());
-        } catch {
-          return undefined;
-        }
-      }));
-      const parsed = collectSupplementing(loaded.filter((page): page is JsonObject => Boolean(page)), target.id, languages, ui);
-      target.tracks = dedupeTracks([...target.tracks, ...parsed.tracks]);
-      target.transcripts = dedupeTranscripts([...target.transcripts, ...parsed.transcripts]);
-      target.annotations.push(...parsed.annotations);
-    }));
+    const [manifestExternalPages] = await Promise.all([
+      fetchSupplementPages(externalSupplementReferences(source, version), fetcher, options.requestInit),
+      Promise.all(rawCanvases.map(async (canvas, index) => {
+        const target = canvases[index];
+        if (!target) return;
+        const loaded = await fetchSupplementPages(externalSupplementReferences(canvas, version), fetcher, options.requestInit);
+        const parsed = collectSupplementing(loaded, target.id, languages, ui);
+        target.tracks = dedupeTracks([...target.tracks, ...parsed.tracks]);
+        target.transcripts = dedupeTranscripts([...target.transcripts, ...parsed.transcripts]);
+        target.annotations = dedupeAnnotations([...target.annotations, ...parsed.annotations]);
+      })),
+    ]);
+    applyManifestSupplementPages(manifestExternalPages, canvases, languages, ui);
   }
 
   const id = readId(source) ?? 'urn:mango:manifest';

@@ -1,6 +1,6 @@
 {
   "name": "@mango-iiif/av",
-  "version": "1.0.3",
+  "version": "1.1.0",
   "description": "Framework-free IIIF audio and video components powered by Samvera RAMP.",
   "license": "MIT",
   "type": "module",
@@ -35,10 +35,18 @@
   "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "unpkg": "./dist/standalone/mango-av.js",
+  "jsdelivr": "./dist/standalone/mango-av.js",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./standalone": {
+      "import": "./dist/standalone/mango-av.js"
+    },
+    "./element": {
+      "import": "./dist/standalone/mango-av.js"
     },
     "./core": {
       "types": "./dist/core.d.ts",
@@ -73,7 +81,8 @@
   "scripts": {
     "dev": "vite --config vite.demo.config.ts",
     "build": "npm run build:lib && npm run build:demo",
-    "build:lib": "tsup",
+    "build:lib": "tsup && npm run build:standalone",
+    "build:standalone": "tsup --config tsup.standalone.config.ts",
     "build:demo": "vite build --config vite.demo.config.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

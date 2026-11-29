@@ -60,20 +60,32 @@ export const panelStyles = `
     padding: 0;
     position: relative;
   }
-  .list .list { border-left: 1px solid var(--mango-av-border); margin-left: 41px; max-height: none; overflow: visible; padding-left: 8px; }
+  .list .list { border-left: 1px solid var(--mango-av-border); margin-left: 10px; max-height: none; overflow: visible; padding-left: 8px; }
+  .list > li:has(> .row--no-time) > .list { border-left: 0; margin-left: 0; padding-left: 0; }
   .row {
+    align-items: baseline;
     background: transparent;
     border: 0;
-    border-radius: 6px;
+    border-radius: 4px;
     color: inherit;
     display: grid;
-    font-size: 14px;
-    gap: 10px;
-    grid-template-columns: 72px 1fr;
-    line-height: 1.45;
-    padding: 8px;
+    font-size: 13px;
+    gap: 8px;
+    grid-template-columns: minmax(3.1em, auto) 1fr;
+    line-height: 1.35;
+    padding: 5px 8px;
     text-align: left;
     width: 100%;
+  }
+  .row.row--no-time {
+    color: var(--mango-av-muted);
+    font-size: 11px;
+    font-weight: 700;
+    gap: 0;
+    grid-template-columns: 1fr;
+    letter-spacing: 0.06em;
+    padding: 2px 2px 6px;
+    text-transform: uppercase;
   }
   .row:hover:not(:disabled) { background: var(--mango-av-surface); }
   .row.active, .row.active:hover { background: var(--mango-av-accent-tint); }

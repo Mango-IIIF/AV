@@ -70,15 +70,35 @@ export const parseTime = (value: string | number | undefined): number | undefine
 };
 
 export const parseTemporalFragment = (target: unknown): TimeSpan | undefined => {
+  if (Array.isArray(target)) {
+    for (const item of target) {
+      const parsed = parseTemporalFragment(item);
+      if (parsed) return parsed;
+    }
+    return undefined;
+  }
   let fragment: string | undefined;
   if (typeof target === 'string') fragment = target.split('#')[1];
   const object = asObject(target);
   if (!fragment && object) {
-    const selector = asObject(object.selector);
-    const value = selector?.value;
-    if (typeof value === 'string') fragment = value.replace(/^#/, '');
-    if (selector?.type === 'PointSelector' && typeof selector.t === 'number') {
-      return { start: selector.t };
+    for (const selectorItem of asArray(object.selector)) {
+      const selector = asObject(selectorItem);
+      if (!selector) continue;
+      if (selector.type === 'PointSelector' && typeof selector.t === 'number') {
+        return { start: selector.t };
+      }
+      const value = selector.value;
+      if (typeof value === 'string') {
+        const candidate = value.replace(/^#/, '');
+        if (/(?:^|&)t=([^&]+)/.test(candidate)) {
+          fragment = candidate;
+          break;
+        }
+      }
+    }
+    if (!fragment) {
+      const fallbackId = readId(object.source) ?? readId(object);
+      if (fallbackId) fragment = fallbackId.split('#')[1];
     }
   }
   const time = fragment?.match(/(?:^|&)t=([^&]+)/)?.[1];
@@ -131,6 +151,17 @@ export const formatTime = (seconds: number): string => {
   return hours > 0
     ? `${hours}:${String(minutes).padStart(2, '0')}:${String(remaining).padStart(2, '0')}`
     : `${minutes}:${String(remaining).padStart(2, '0')}`;
+};
+
+export const formatTimestamp = (seconds: number): string => {
+  if (!Number.isFinite(seconds)) return '00:00:00';
+  const value = Math.max(0, Math.floor(seconds));
+  const hours = Math.floor(value / 3600);
+  const minutes = Math.floor((value % 3600) / 60);
+  const remaining = value % 60;
+  return [hours, minutes, remaining]
+    .map((part) => String(part).padStart(2, '0'))
+    .join(':');
 };
 
 export const resolveStrings = (strings: Partial<AVStrings> = {}): AVStrings => ({

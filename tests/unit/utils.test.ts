@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mediaKind } from '../../src/utils';
+import { formatTimestamp, mediaKind } from '../../src/utils';
 
 describe('mediaKind', () => {
   it.each([
@@ -53,5 +53,16 @@ describe('mediaKind', () => {
     },
   ])('classifies $src as $expected', ({ type, format, src, expected }) => {
     expect(mediaKind(type, format, src)).toBe(expected);
+  });
+});
+
+describe('formatTimestamp', () => {
+  it('formats seconds as zero-padded HH:MM:SS', () => {
+    expect(formatTimestamp(0)).toBe('00:00:00');
+    expect(formatTimestamp(54.04)).toBe('00:00:54');
+    expect(formatTimestamp(415.12)).toBe('00:06:55');
+    expect(formatTimestamp(3661)).toBe('01:01:01');
+    expect(formatTimestamp(-5)).toBe('00:00:00');
+    expect(formatTimestamp(Number.NaN)).toBe('00:00:00');
   });
 });

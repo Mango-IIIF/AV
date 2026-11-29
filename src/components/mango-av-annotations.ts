@@ -3,7 +3,7 @@ import { componentTheme, panelStyles } from './component-styles';
 import { playFromInteraction } from './playback';
 import { markActiveRow } from './timed-rows';
 import type { AVAnnotation, AVPlayerEventMap, AVStrings } from '../types';
-import { escapeHtml, formatTime, resolveStrings } from '../utils';
+import { escapeHtml, formatTimestamp, resolveStrings } from '../utils';
 
 const styles = `${componentTheme}${panelStyles}`;
 
@@ -11,7 +11,7 @@ const annotationsHtml = (annotations: AVAnnotation[], ui: AVStrings): string => 
   if (annotations.length === 0) return `<p class="empty">${escapeHtml(ui.noAnnotations)}</p>`;
   return `<ol class="list">${annotations.map((annotation) => `<li data-start="${annotation.time?.start ?? ''}" data-end="${annotation.time?.end ?? ''}">
     <button type="button" class="row" ${annotation.time ? '' : 'disabled'}>
-      <time>${annotation.time ? formatTime(annotation.time.start) : '—'}</time>
+      <time>${annotation.time ? formatTimestamp(annotation.time.start) : '—'}</time>
       <span class="text">
         <span>${escapeHtml(annotation.text || annotation.label || '')}</span>
         ${annotation.tags.length > 0 ? `<span class="tags">${annotation.tags.map((tag) => `<span class="tag">${escapeHtml(tag)}</span>`).join('')}</span>` : ''}

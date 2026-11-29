@@ -8,8 +8,8 @@ const styles = `${componentTheme}${panelStyles}`;
 const renderChapters = (chapters: Chapter[], ui: AVStrings, level = 1): string => {
   if (chapters.length === 0) return level === 1 ? `<p class="empty">${escapeHtml(ui.noChapters)}</p>` : '';
   return `<ul class="list">${chapters.map((chapter) => `<li ${chapter.canvasId ? `data-canvas="${escapeHtml(chapter.canvasId)}"` : ''} ${chapter.time ? `data-time="${chapter.time.start}" data-end="${chapter.time.end ?? ''}"` : ''}>
-    <button type="button" class="row" ${chapter.canvasId ? '' : 'disabled'}>
-      <time>${chapter.time ? formatTime(chapter.time.start) : ''}</time>
+    <button type="button" class="row${chapter.time ? '' : ' row--no-time'}" ${chapter.canvasId ? '' : 'disabled'}>
+      ${chapter.time ? `<time>${formatTime(chapter.time.start)}</time>` : ''}
       <span>${escapeHtml(chapter.label)}</span>
     </button>
     ${renderChapters(chapter.children, ui, level + 1)}

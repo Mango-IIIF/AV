@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0
+
+- Added a standalone browser ESM bundle (`dist/standalone/mango-av.js`, exported as `@mango-iiif/av/standalone`, `@mango-iiif/av/element`, `unpkg`, and `jsdelivr`) that bundles React and lazy-loads Samvera RAMP in a sibling chunk so pages can load `<mango-av-*>` directly without a host bundler.
+- Normalized manifest-level inline and external `annotations` pages (matching canvas targets or manifest-level targets), array `language` values on `ContentResource`, and `SpecificResource` / array temporal targets.
+- Tightened chapter nesting and row padding, rendering untimed parent ranges as flush-left headings.
+- Added `formatTimestamp()` (`HH:MM:SS`) and formatted annotation timestamps as `HH:MM:SS` in `<mango-av-annotations>`.
+
 ## 1.0.1
 
 - Fixed transcript lines being listed as annotations. A `supplementing` or `transcribing` item with an inline textual body becomes a transcript cue and is no longer also added to `canvas.annotations`, in embedded Annotation Pages and in those fetched by reference. Items with other motivations, and transcripts referenced by `id` such as WebVTT, are unchanged.

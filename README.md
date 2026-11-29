@@ -10,6 +10,17 @@ The elements are framework-free to use. RAMP is a React and Video.js library, so
 npm install @mango-iiif/av
 ```
 
+### Without a bundler (standalone browser bundle)
+
+The package also ships a self-contained browser ESM bundle at `dist/standalone/mango-av.js` (exported as `@mango-iiif/av/standalone` and `@mango-iiif/av/element`, and served as the `unpkg`/`jsdelivr` entry). It bundles React, ReactDOM, and RAMP — with RAMP kept in a lazy-loaded sibling chunk next to `mango-av.js` so it is only fetched when a player starts:
+
+```html
+<script type="module" src="/vendor/mango-av/mango-av.js"></script>
+<mango-av-media manifest-url="https://example.org/iiif/manifest.json"></mango-av-media>
+```
+
+When copying `dist/standalone/` to a static public directory, copy the entire directory so the lazy-loaded RAMP chunk stays alongside `mango-av.js`.
+
 ## Complete media experience
 
 `<mango-av-media>` puts the RAMP player first, then the playback position, then the transcript, chapters, annotations, metadata and supplemental files in tabs underneath:
