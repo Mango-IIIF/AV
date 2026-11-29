@@ -192,6 +192,8 @@ export interface AVTranscriptConfig {
 
 /** The card shown above the controls for audio, in place of a picture. */
 export interface AVAudioArtConfig {
+  /** Whether to show the audio cover card above the controls. Default true. */
+  show?: boolean;
   /** Heading for the card. Defaults to the Manifest label. */
   title?: string;
   /**
@@ -377,6 +379,7 @@ export const defaultConfig: Required<
     showMetadata: false,
   },
   audioArt: {
+    show: true,
     title: '',
     captions: false,
   },

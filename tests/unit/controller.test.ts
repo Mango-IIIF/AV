@@ -75,9 +75,9 @@ describe('AVPlayerController', () => {
 
   it('takes a custom audio card title', () => {
     const controller = new AVPlayerController();
-    expect(controller.config.audioArt).toEqual({ title: '', captions: false });
+    expect(controller.config.audioArt).toEqual({ show: true, title: '', captions: false });
     controller.configure({ audioArt: { title: 'Listen' } });
-    expect(controller.config.audioArt).toEqual({ title: 'Listen', captions: false });
+    expect(controller.config.audioArt).toEqual({ show: true, title: 'Listen', captions: false });
   });
 
   it('hides navigation and auto-advance controls by default', () => {

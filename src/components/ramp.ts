@@ -42,6 +42,7 @@ interface Component {
 /** The slice of RAMP's Video.js player used here. */
 interface Player {
   isDisposed(): boolean;
+  dispose?(): void;
   ready(callback: () => void): void;
   removeClass(name: string): void;
   playbackRates?(rates: number[]): void;
@@ -159,6 +160,26 @@ export const mountRamp = (host: HTMLElement, options: RampMountOptions): RampHan
   return {
     destroy() {
       clearInterval(timer);
+      const activeMedia = media ?? findMedia(host);
+      if (activeMedia) {
+        try {
+          activeMedia.pause();
+          activeMedia.removeAttribute('src');
+          for (const sourceElement of activeMedia.querySelectorAll('source')) {
+            sourceElement.remove();
+          }
+          activeMedia.load();
+        } catch {
+          // Ignore teardown errors on detached or non-browser media elements.
+        }
+      }
+      if (player && !player.isDisposed()) {
+        try {
+          player.dispose?.();
+        } catch {
+          // Ignore disposal errors when React is already tearing down the tree.
+        }
+      }
       root.unmount();
     },
   };

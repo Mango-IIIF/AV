@@ -256,4 +256,22 @@ describe('MangoAVPlayerElement with RAMP', () => {
     expect(panel).not.toBeNull();
     expect(panel?.hidden).toBe(false);
   });
+
+  it('omits the audio cover card when audioArt.show is false and pauses media on disconnect', async () => {
+    const player = document.createElement(tagName) as PlayerElement;
+    player.config = { audioArt: { show: false } };
+    document.body.append(player);
+    await player.load(audioManifest);
+    const { options } = await mounted();
+
+    expect(player.shadowRoot?.querySelector('.cover')).toBeNull();
+
+    const media = document.createElement('audio');
+    const pauseSpy = vi.spyOn(media, 'pause').mockImplementation(() => undefined);
+    options.onMedia(media);
+    player.remove();
+
+    expect(pauseSpy).toHaveBeenCalledOnce();
+    expect(handles.at(-1)?.destroy).toHaveBeenCalledOnce();
+  });
 });

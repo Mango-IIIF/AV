@@ -269,7 +269,7 @@ export class MangoAVPlayerElement extends AVControllerElement {
   }
 
   #coverHtml(canvas: AVCanvas, source: MediaSource): string {
-    if (source.kind !== 'audio') return '';
+    if (source.kind !== 'audio' || this.controller.config.audioArt.show === false) return '';
     const manifest = this.controller.manifest;
     const ui = resolveStrings(this.controller.config.strings);
     const title = this.controller.config.audioArt.title || manifest?.label || canvas.label;
@@ -375,7 +375,14 @@ export class MangoAVPlayerElement extends AVControllerElement {
 
   #unmount(): void {
     this.#mountToken += 1;
-    if (this.#media && this.controller.media === this.#media) this.controller.detachMedia();
+    if (this.#media) {
+      try {
+        this.#media.pause();
+      } catch {
+        // Ignore teardown errors in non-browser environments.
+      }
+      if (this.controller.media === this.#media) this.controller.detachMedia();
+    }
     this.#media = undefined;
     this.#ramp?.destroy();
     this.#ramp = undefined;
